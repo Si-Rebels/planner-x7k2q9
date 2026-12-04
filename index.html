@@ -15,7 +15,7 @@ label{display:block;margin:6px 0 2px;font-size:13px}input,select{padding:6px;fon
 <header><h1>Offer Planner <small>paper-run build: no accounts, no bets, nothing sent anywhere</small></h1>
 <small>Works offline. Data stays in this browser. You place every bet yourself. Not betting advice; 18+. Help: BeGambleAware.org</small></header>
 <nav id="nav"></nav><main>
-<section id="offers"><div class="warn">Offer data was read from operators' public pages on the dates shown. Terms change: re-read the live page before every sign-up. Orange = not verified.</div><div id="offerTable"></div></section>
+<section id="offers"><div class="warn">Offer data comes from third-party review pages dated Nov-Dec 2026, not operator pages, except where a row says verified on the operator page. Terms change: re-read the live page before every sign-up. Orange = not verified.</div><div id="offerTable"></div></section>
 <section id="calc"><div class="card"><div class="row">
 <div><label>Prefill from offer</label><select id="cOffer"></select></div>
 <div><label>Step</label><select id="cType"><option value="qual">Qualifying bet</option><option value="snr">Free bet, stake NOT returned</option><option value="sr">Free bet, stake returned</option></select></div></div>
@@ -65,7 +65,7 @@ const OFFERS=[
 "fbType": "SNR",
 "fbExpiryDays": 7,
 "deposit": "\u00a310+, not PayPal/Apple Pay/Skrill/Neteller/Paysafe/Neosurf",
-"code": "R30",
+"code": "R30 (others say S30/FBB40, confirm on live page)",
 "ends": "2026-12-31",
 "verified": "2026-12-04",
 "status": "Verified on operator page",
@@ -88,7 +88,7 @@ const OFFERS=[
 "code": "",
 "ends": "",
 "verified": "2026-12-04",
-"status": "Banner verified; stake/deposit terms not",
+"status": "Conflicting terms: builder-only tokens possible, 14 vs 30 days, unreliable",
 "source": "https://www.skybet.com/"
 },
 {
@@ -134,7 +134,7 @@ const OFFERS=[
 "code": "",
 "ends": "",
 "verified": "2026-12-04",
-"status": "Operator page banner verified",
+"status": "Verified on operator page 4 Dec",
 "source": "https://www.ladbrokes.com/"
 },
 {
@@ -147,30 +147,35 @@ const OFFERS=[
 30
 ],
 "fbType": "SNR",
-"fbExpiryDays": null,
+"fbExpiryDays": 7,
 "deposit": "UNVERIFIED (min deposit and exclusions apply)",
 "code": "",
 "ends": "",
 "verified": "2026-12-04",
-"status": "Banner verified; detail terms not",
+"status": "Banner verified; expiry 7 days from a single third-party source, unverified",
 "source": "https://www.bet365.com/"
 },
 {
 "id": "coral",
 "bookie": "Coral",
-"headline": "Bet \u00a35 get \u00a320",
+"headline": "Bet \u00a35 get \u00a330 (6 x \u00a35)",
 "qualStake": 5,
 "qualMinOdds": "UNVERIFIED",
 "freeBets": [
-20
+5,
+5,
+5,
+5,
+5,
+5
 ],
 "fbType": "SNR",
-"fbExpiryDays": null,
+"fbExpiryDays": 7,
 "deposit": "UNVERIFIED",
 "code": "",
 "ends": "",
 "verified": "2026-12-04",
-"status": "Homepage text only",
+"status": "Unverified (third-party terms)",
 "source": "https://www.coral.co.uk/"
 },
 {
