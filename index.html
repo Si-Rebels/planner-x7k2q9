@@ -1,0 +1,243 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offer Planner (paper-run build) - SI Rebels</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1b1f24}
+header{background:#1b1f24;color:#fff;padding:12px 16px}header h1{font-size:18px;margin:0}header small{opacity:.75}
+nav{display:flex;gap:4px;padding:8px 12px;background:#e4e7ec;flex-wrap:wrap}nav button{border:0;padding:8px 12px;border-radius:6px;background:#fff;cursor:pointer}nav button.on{background:#2b59c3;color:#fff}
+main{padding:12px;max-width:980px;margin:auto}section{display:none}section.on{display:block}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}th,td{border:1px solid #d5d9e0;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eef0f4}
+.card{background:#fff;border:1px solid #d5d9e0;border-radius:8px;padding:12px;margin-bottom:12px}
+label{display:block;margin:6px 0 2px;font-size:13px}input,select{padding:6px;font-size:15px;width:100%;box-sizing:border-box}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.out{font-size:18px}.big{font-weight:700}.warn{background:#fff3cd;border:1px solid #e6c200;padding:8px;border-radius:6px;margin:8px 0}.bad{color:#b00020}.good{color:#0a7a2f}
+.tag{font-size:12px;padding:2px 6px;border-radius:4px;background:#ddd}.ok{background:#cdeccd}.un{background:#ffe3b3}
+</style></head><body>
+<header><h1>Offer Planner <small>paper-run build: no accounts, no bets, nothing sent anywhere</small></h1>
+<small>Works offline. Data stays in this browser. You place every bet yourself. Not betting advice; 18+. Help: BeGambleAware.org</small></header>
+<nav id="nav"></nav><main>
+<section id="offers"><div class="warn">Offer data was read from operators' public pages on the dates shown. Terms change: re-read the live page before every sign-up. Orange = not verified.</div><div id="offerTable"></div></section>
+<section id="calc"><div class="card"><div class="row">
+<div><label>Prefill from offer</label><select id="cOffer"></select></div>
+<div><label>Step</label><select id="cType"><option value="qual">Qualifying bet</option><option value="snr">Free bet, stake NOT returned</option><option value="sr">Free bet, stake returned</option></select></div></div>
+<div class="row"><div><label>Back stake / free bet £</label><input id="cStake" type="number" step="0.01" value="10"></div>
+<div><label>Back odds (decimal)</label><input id="cBack" type="number" step="0.01" value="2"></div>
+<div><label>Lay odds (decimal)</label><input id="cLay" type="number" step="0.01" value="2.04"></div>
+<div><label>Exchange commission %</label><input id="cComm" type="number" step="0.1" value="2"></div>
+<div><label>Exchange cash available £ (float)</label><input id="cFloat" type="number" step="1" value="100"></div></div>
+<div id="cOut" class="out"></div><div id="cMsg"></div></div>
+<div class="card"><b>Check before every lay:</b> same event, same market, same selection on both sides; lay odds still show at the exchange; lay odds within about 0.3 of back odds; bookie minimum odds met; free bet not expired.</div></section>
+<section id="check"><div id="checkList"></div></section>
+<section id="paper"><div class="warn">PAPER RUN: practise log with made-up bets. Nothing here is real.</div>
+<div class="card"><div class="row"><div><label>Bookie</label><input id="pBook"></div><div><label>Step</label><select id="pType"><option value="qual">Qualifying</option><option value="snr">Free bet SNR</option><option value="sr">Free bet SR</option></select></div>
+<div><label>Stake £</label><input id="pStake" type="number" value="10"></div><div><label>Back odds</label><input id="pBack" type="number" step="0.01" value="2"></div><div><label>Lay odds</label><input id="pLay" type="number" step="0.01" value="2.04"></div><div><label>Comm %</label><input id="pComm" type="number" value="2"></div></div>
+<button id="pAdd" style="margin-top:8px;padding:8px 14px">Add paper bet</button> <button id="pClear" style="padding:8px 14px">Clear</button></div><div id="pTable"></div></section>
+</main>
+<script>
+function r2(x){return Math.round(x*100)/100;}
+// type: 'qual' (stake returned if back wins), 'snr' (free bet, stake not returned), 'sr' (free bet, stake returned)
+function calc(type, stake, back, lay, commPct){
+  const c=commPct/100;
+  if(!(stake>0&&back>1&&lay>1&&c>=0&&c<1&&lay-c>0)) return null;
+  let layStake;
+  if(type==='snr') layStake=stake*(back-1)/(lay-c);
+  else layStake=stake*back/(lay-c); // qual and sr
+  const liability=layStake*(lay-1);
+  let backWins, layWins;
+  if(type==='qual'){ backWins=stake*(back-1)-liability; layWins=layStake*(1-c)-stake; }
+  else if(type==='snr'){ backWins=stake*(back-1)-liability; layWins=layStake*(1-c); }
+  else { backWins=stake*back-liability; layWins=layStake*(1-c); }
+  return {layStake:r2(layStake),liability:r2(liability),profitBackWins:r2(backWins),profitLayWins:r2(layWins),
+          retained: type==='qual'?null:r2(Math.min(backWins,layWins)/stake*100)};
+}
+
+const OFFERS=[
+{
+"id": "wh",
+"bookie": "William Hill",
+"headline": "Bet \u00a310 get \u00a330 in free bets",
+"qualStake": 10,
+"qualMinOdds": "1/2 (1.5)+",
+"freeBets": [
+10,
+10,
+10
+],
+"fbType": "SNR",
+"fbExpiryDays": 7,
+"deposit": "\u00a310+, not PayPal/Apple Pay/Skrill/Neteller/Paysafe/Neosurf",
+"code": "R30",
+"ends": "2026-12-31",
+"verified": "2026-12-04",
+"status": "Verified on operator page",
+"source": "https://www.williamhill.com/"
+},
+{
+"id": "sky",
+"bookie": "Sky Bet",
+"headline": "\u00a330 free bets (3 x \u00a310 tokens)",
+"qualStake": null,
+"qualMinOdds": "1/1 (2.0)+",
+"freeBets": [
+10,
+10,
+10
+],
+"fbType": "SNR",
+"fbExpiryDays": 30,
+"deposit": "UNVERIFIED (check Sky T&Cs; third-party says \u00a35 min, debit card/Apple Pay)",
+"code": "",
+"ends": "",
+"verified": "2026-12-04",
+"status": "Banner verified; stake/deposit terms not",
+"source": "https://www.skybet.com/"
+},
+{
+"id": "pp",
+"bookie": "Paddy Power",
+"headline": "Bet \u00a35 get \u00a330 (6 x \u00a35)",
+"qualStake": 5,
+"qualMinOdds": "EVS (2.0)+",
+"freeBets": [
+5,
+5,
+5,
+5,
+5,
+5
+],
+"fbType": "SNR",
+"fbExpiryDays": 30,
+"deposit": "\u00a35+ by Pay by Bank, debit card or Apple Pay",
+"code": "YSKAST",
+"ends": "",
+"verified": "2026-12-04",
+"status": "Homepage banner verified; detail terms from promo page",
+"source": "https://www.paddypower.com/"
+},
+{
+"id": "lad",
+"bookie": "Ladbrokes",
+"headline": "Bet \u00a35 get 6 x \u00a35 free bets (banner also says \u00a330)",
+"qualStake": 5,
+"qualMinOdds": "1/2 (1.5)+",
+"freeBets": [
+5,
+5,
+5,
+5,
+5,
+5
+],
+"fbType": "SNR",
+"fbExpiryDays": 7,
+"deposit": "Certain deposit methods excluded; bet within 14 days of registering",
+"code": "",
+"ends": "",
+"verified": "2026-12-04",
+"status": "Operator page banner verified",
+"source": "https://www.ladbrokes.com/"
+},
+{
+"id": "b365",
+"bookie": "bet365",
+"headline": "Bet \u00a310 get \u00a330 in free bets (Bet Credits)",
+"qualStake": 10,
+"qualMinOdds": "UNVERIFIED",
+"freeBets": [
+30
+],
+"fbType": "SNR",
+"fbExpiryDays": null,
+"deposit": "UNVERIFIED (min deposit and exclusions apply)",
+"code": "",
+"ends": "",
+"verified": "2026-12-04",
+"status": "Banner verified; detail terms not",
+"source": "https://www.bet365.com/"
+},
+{
+"id": "coral",
+"bookie": "Coral",
+"headline": "Bet \u00a35 get \u00a320",
+"qualStake": 5,
+"qualMinOdds": "UNVERIFIED",
+"freeBets": [
+20
+],
+"fbType": "SNR",
+"fbExpiryDays": null,
+"deposit": "UNVERIFIED",
+"code": "",
+"ends": "",
+"verified": "2026-12-04",
+"status": "Homepage text only",
+"source": "https://www.coral.co.uk/"
+},
+{
+"id": "bf",
+"bookie": "Betfair Sportsbook",
+"headline": "Bet \u00a310 get \u00a350 (5 x \u00a310 builders/accas/multiples)",
+"qualStake": 10,
+"qualMinOdds": "EVS (2.0)+",
+"freeBets": [
+10,
+10,
+10,
+10,
+10
+],
+"fbType": "SNR",
+"fbExpiryDays": 30,
+"deposit": "Pay by Bank, Apple Pay or debit card",
+"code": "",
+"ends": "",
+"verified": "2026-12-04",
+"status": "Verified; but free bets are builder/acca only, hard to lay, so extraction poor",
+"source": "https://www.betfair.com/",
+"rate": 0.3
+}
+];
+const tabs=[["offers","Offers"],["calc","Calculator"],["check","Checklists"],["paper","Paper run"]];
+const nav=document.getElementById('nav');
+tabs.forEach(([id,t],i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>show(id);b.id='b_'+id;nav.appendChild(b);});
+function show(id){tabs.forEach(([x])=>{document.getElementById(x).classList.toggle('on',x===id);document.getElementById('b_'+x).classList.toggle('on',x===id)});}
+const money=x=>'£'+x.toFixed(2);
+// Offers
+function est(o){const tot=o.freeBets.reduce((a,b)=>a+b,0);const rt=o.rate||0.75;return {total:tot,ret:Math.round(tot*rt*100)/100,rt};}
+function renderOffers(){const rows=OFFERS.map(o=>({o,e:est(o)})).sort((a,b)=>b.e.ret-a.e.ret).map(({o,e})=>{
+ const un=/UNVERIFIED|not verified|poor/i.test(o.status+o.deposit+o.qualMinOdds);
+ return `<tr><td><b>${o.bookie}</b><br><span class="tag ${un?'un':'ok'}">${o.status}</span></td><td>${o.headline}<br>Qualify: ${o.qualStake?money(o.qualStake):'?'} at ${o.qualMinOdds}<br>Deposit: ${o.deposit}${o.code?'<br>Code: '+o.code:''}</td><td>${o.fbType}, expire ${o.fbExpiryDays?o.fbExpiryDays+' days':'?'}${o.ends?'<br>Offer ends '+o.ends:''}</td><td>Free bets ${money(e.total)}<br><b>~${money(e.ret)}</b> at ${Math.round(e.rt*100)}%${e.rt<0.75?' (guess: acca/builder tokens)':''}</td><td>Seen ${o.verified}<br><a href="${o.source}" target="_blank" rel="noopener">source</a></td></tr>`}).join('');
+ document.getElementById('offerTable').innerHTML=`<table><tr><th>Bookie</th><th>Offer and terms</th><th>Free bets</th><th>Rough value (SNR ~75% unless stated; before qualifying loss)</th><th>Verified</th></tr>${rows}</table>`;}
+renderOffers();
+// Calculator
+const cO=document.getElementById('cOffer');cO.innerHTML='<option value="">(none)</option>'+OFFERS.map(o=>`<option value="${o.id}">${o.bookie}</option>`).join('');
+const $=id=>document.getElementById(id);
+function runCalc(){const r=calc($('cType').value,+$('cStake').value,+$('cBack').value,+$('cLay').value,+$('cComm').value);
+ if(!r){$('cOut').innerHTML='<span class="bad">Check inputs (odds must be above 1).</span>';$('cMsg').innerHTML='';return;}
+ $('cOut').innerHTML=`Lay stake <span class="big">${money(r.layStake)}</span> | Liability <span class="big">${money(r.liability)}</span><br>Profit if bookie bet wins ${money(r.profitBackWins)} | if it loses ${money(r.profitLayWins)}${r.retained!==null?'<br>Retained '+r.retained+'% of free bet':''}`;
+ let m='';const fl=+$('cFloat').value;if(r.liability>fl)m+=`<div class="warn bad">Liability ${money(r.liability)} is more than your exchange cash ${money(fl)}. Do NOT place this lay.</div>`;
+ if(+$('cLay').value-+$('cBack').value>0.5)m+='<div class="warn">Lay odds are much higher than back odds: big loss risk. Re-check both prices.</div>';
+ if($('cType').value==='qual'&&r.profitBackWins<-1)m+='<div class="warn">Qualifying loss over £1: look for closer odds.</div>';
+ $('cMsg').innerHTML=m;}
+['cType','cStake','cBack','cLay','cComm','cFloat'].forEach(i=>$(i).oninput=runCalc);
+cO.onchange=()=>{const o=OFFERS.find(x=>x.id===cO.value);if(!o)return;const t=$('cType').value;$('cStake').value=t==='qual'?(o.qualStake||10):o.freeBets[0];runCalc();};
+$('cType').addEventListener('change',()=>cO.onchange());runCalc();
+// Checklists
+const STEPS=["Re-read the live offer page and T&Cs today (terms change)","Check you have not had an account with this brand before (new customers only)","Open the account with YOUR real details yourself","Check payment method is not excluded, then deposit the exact amount","Qualifying bet: back at min odds or above; lay same selection at the exchange; screenshot both","Wait for the bet to settle and the free bets to appear","Note free-bet expiry date below","Use each free bet: back at 3-6 odds on a liquid market; lay it; screenshot both","Withdraw profit; log in tracker"];
+function renderChecks(){const saved=JSON.parse(localStorage.getItem('mbChecks')||'{}');
+ $('checkList').innerHTML=OFFERS.map(o=>{const s=saved[o.id]||{done:[],exp:''};
+ const days=s.exp?Math.ceil((new Date(s.exp)-new Date())/864e5):null;
+ const alert=days===null?'':(days<0?'<span class="bad big"> EXPIRED</span>':days<=2?`<span class="bad big"> expires in ${days} day(s)</span>`:` (${days} days left)`);
+ return `<div class="card"><b>${o.bookie}</b> ${o.headline}<br>${STEPS.map((t,i)=>`<label><input type="checkbox" data-o="${o.id}" data-i="${i}" ${s.done.includes(i)?'checked':''} style="width:auto"> ${t}</label>`).join('')}<label>Free bet expiry date <input type="date" data-exp="${o.id}" value="${s.exp||''}" style="width:auto"></label>${alert}</div>`}).join('');
+ document.querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{const o=c.dataset.o,i=+c.dataset.i;const s=JSON.parse(localStorage.getItem('mbChecks')||'{}');s[o]=s[o]||{done:[],exp:''};s[o].done=s[o].done.filter(x=>x!==i);if(c.checked)s[o].done.push(i);localStorage.setItem('mbChecks',JSON.stringify(s));});
+ document.querySelectorAll('[data-exp]').forEach(c=>c.onchange=()=>{const o=c.dataset.exp;const s=JSON.parse(localStorage.getItem('mbChecks')||'{}');s[o]=s[o]||{done:[],exp:''};s[o].exp=c.value;localStorage.setItem('mbChecks',JSON.stringify(s));renderChecks();});}
+renderChecks();
+// Paper log
+function paperRows(){return JSON.parse(localStorage.getItem('mbPaper')||'[]');}
+function renderPaper(){const rows=paperRows();let tot=0,open=0;
+ const body=rows.map(x=>{const r=calc(x.type,x.stake,x.back,x.lay,x.comm);if(!r)return'';const p=Math.min(r.profitBackWins,r.profitLayWins);tot+=p;open+=r.liability;return `<tr><td>${x.book}</td><td>${x.type}</td><td>${money(x.stake)}</td><td>${x.back}/${x.lay}</td><td>${money(r.layStake)}</td><td>${money(r.liability)}</td><td>${money(p)}</td></tr>`}).join('');
+ $('pTable').innerHTML=`<table><tr><th>Bookie</th><th>Step</th><th>Stake</th><th>Back/Lay</th><th>Lay stake</th><th>Liability</th><th>Locked profit</th></tr>${body}</table><p class="big">Paper profit ${money(tot)} | Liability if all open ${money(open)}</p>`;}
+$('pAdd').onclick=()=>{const rows=paperRows();rows.push({book:$('pBook').value||'?',type:$('pType').value,stake:+$('pStake').value,back:+$('pBack').value,lay:+$('pLay').value,comm:+$('pComm').value});localStorage.setItem('mbPaper',JSON.stringify(rows));renderPaper();};
+$('pClear').onclick=()=>{localStorage.removeItem('mbPaper');renderPaper();};renderPaper();
+show('offers');
+</script></body></html>
